@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>龍與地下城：酒館骰子</title>
+    <style>
+        :root {
+            --wood-dark: #2c1810;
+            --parchment: #f4e4bc;
+            --accent-gold: #d4af37;
+            --ink: #3a2e2a;
+        }
+
+        body {
+            background: #1a0f0a;
+            /* 使用 CSS 漸變模擬木質案頭感 */
+            background-image: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), 
+                              url('https://www.transparenttextures.com/patterns/dark-wood.png');
+            color: var(--ink);
+            font-family: "Palatino Linotype", "Book Antiqua", Palatino, serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .tavern-ui {
+            background-color: var(--parchment);
+            background-image: url('https://www.transparenttextures.com/patterns/paper-fibers.png');
+            width: 90%;
+            max-width: 500px;
+            padding: 30px;
+            border-radius: 5px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8), inset 0 0 100px rgba(139, 69, 19, 0.2);
+            border: 8px double var(--wood-dark);
+            text-align: center;
+            position: relative;
+        }
+
+        h1 { font-variant: small-caps; margin-top: 0; border-bottom: 2px solid var(--wood-dark); }
+
+        nav { margin-bottom: 20px; display: flex; justify-content: center; gap: 10px; }
+
+        .btn {
+            background: var(--wood-dark);
+            color: var(--parchment);
+            border: 2px solid var(--accent-gold);
+            padding: 8px 15px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .btn:hover { background: #4a2c1d; color: white; }
+        .btn.active { background: var(--accent-gold); color: var(--wood-dark); }
+
+        /* 骰子區域 */
+        .dice-area {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            min-height: 150px;
+            align-items: center;
+            margin: 20px 0;
+        }
+
+        .d20 {
+            width: 80px;
+            height: 80px;
+            background: #8b0000;
+            color: white;
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: transform 0.1s;
+        }
+
+        .roll-animation { animation: shake 0.4s infinite; }
+
+        @keyframes shake {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(15deg) scale(1.1); }
+            50% { transform: rotate(-15deg) scale(1.1); }
+            100% { transform: rotate(0deg) scale(1); }
+        }
+
+        .controls { margin-bottom: 20px; }
+        select { padding: 5px; background: var(--parchment); border: 1px solid var(--wood-dark); font-family: inherit; }
+
+        .history-box {
+            background: rgba(0,0,0,0.05);
+            border: 1px dashed var(--wood-dark);
+            padding: 10px;
+            height: 150px;
+            overflow-y: auto;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        .hidden { display: none; }
+        .crit-success { color: #d4af37; text-shadow: 0 0 5px orange; }
+        .crit-fail { color: #ff0000; }
+    </style>
+</head>
+<body>
+
+<div class="tavern-ui">
+    <h1>Tavern Dice Roller</h1>
+    
+    <nav>
+        <button class="btn active" id="btn-single" onclick="showPage('single')">即時投擲</button>
+        <button class="btn" id="btn-multi" onclick="showPage('multi')">冒險紀錄</button>
+    </nav>
+
+    <div class="controls">
+        <label>骰子數量：</label>
+        <select id="dice-count">
+            <option value="1">1 顆 (d20)</option>
+            <option value="2">2 顆 (2d20)</option>
+            <option value="3">3 顆 (3d20)</option>
+        </select>
+    </div>
+
+    <div id="page-single">
+        <div class="dice-area" id="dice-container">
+            <div class="d20">20</div>
+        </div>
+        <button class="btn" style="width: 100%; font-size: 1.2rem;" onclick="rollDice()">投擲骰子！</button>
+    </div>
+
+    <div id="page-multi" class="hidden">
+        <div class="history-box" id="history-log">
+            <p>尚未開始冒險...</p>
+        </div>
+        <button class="btn" style="margin-top: 10px; width: 100%;" onclick="clearHistory()">焚毀紀錄</button>
+    </div>
+</div>
+
+<script>
+    const diceContainer = document.getElementById('dice-container');
+    const historyLog = document.getElementById('history-log');
+    const diceCountSelect = document.getElementById('dice-count');
+
+    function rollDice() {
+        const count = parseInt(diceCountSelect.value);
+        diceContainer.innerHTML = ''; // 清空舊骰子
+        const results = [];
+
+        // 建立骰子並啟動動畫
+        for (let i = 0; i < count; i++) {
+            const dice = document.createElement('div');
+            dice.className = 'd20 roll-animation';
+            dice.innerText = '?';
+            diceContainer.appendChild(dice);
+            
+            // 延遲顯示結果
+            setTimeout(() => {
+                const val = Math.floor(Math.random() * 20) + 1;
+                results.push(val);
+                dice.classList.remove('roll-animation');
+                dice.innerText = val;
+                
+                if (val === 20) dice.style.background = '#d4af37';
+                if (val === 1) dice.style.background = '#333';
+
+                // 當最後一顆骰子停下時，記錄到歷史
+                if (results.length === count) {
+                    addHistory(results);
+                }
+            }, 400 + (i * 100));
+        }
+    }
+
+    function addHistory(resArray) {
+        if (historyLog.querySelector('p')) historyLog.innerHTML = '';
+        const entry = document.createElement('div');
+        entry.style.padding = '3px 0';
+        entry.style.borderBottom = '1px solid rgba(0,0,0,0.1)';
+        
+        const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+        entry.innerHTML = `<strong>[${time}]</strong> 投擲結果: ${resArray.join(', ')}`;
+        historyLog.prepend(entry);
+    }
+
+    function showPage(page) {
+        document.getElementById('page-single').classList.toggle('hidden', page !== 'single');
+        document.getElementById('page-multi').classList.toggle('hidden', page !== 'multi');
+        document.getElementById('btn-single').classList.toggle('active', page === 'single');
+        document.getElementById('btn-multi').classList.toggle('active', page === 'multi');
+    }
+
+    function clearHistory() {
+        historyLog.innerHTML = '<p>尚未開始冒險...</p>';
+    }
+</script>
+
+</body>
+</html>
